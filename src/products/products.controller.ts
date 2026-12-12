@@ -1,38 +1,57 @@
 import {
   Controller, Get, Post, Put, Delete,
-  Param, Body, HttpCode, HttpStatus,
-  UseInterceptors, ParseIntPipe
+  Param, Body, Query, Headers, HttpCode, HttpStatus,
+  UseInterceptors, UseGuards, ParseIntPipe,
 } from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductResponseDto } from './dto/product-response.dto';
 import { TransformInterceptor } from '../common/interceptors/transform.interceptor';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+
 @Controller('products')
 @UseInterceptors(TransformInterceptor)
+@UseGuards(RolesGuard)
 export class ProductsController {
-  constructor(private readonly productsService: ProductsService) { }
+  constructor(private readonly productsService: ProductsService) {}
+
   @Get()
-  async findAll(): Promise<ProductResponseDto[]> {
-    return this.productsService.findAll();
+  async findAll(
+    @Query('category') category?: string,
+    @Query('minPrice') minPrice?: string,
+  ): Promise<ProductResponseDto[]> {
+    return this.productsService.findAll(
+      category,
+      minPrice ? Number(minPrice) : undefined,
+    );
   }
+
   @Get(':id')
   async findOne(@Param('id', ParseIntPipe) id: number): Promise<ProductResponseDto> {
     return this.productsService.findOne(id);
   }
+
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createProductDto: CreateProductDto): Promise<ProductResponseDto> {
-    return this.productsService.create(createProductDto);
+  async create(
+    @Body() dto: CreateProductDto,
+    @Headers('x-user-id') userId?: string,
+  ): Promise<ProductResponseDto> {
+    return this.productsService.create(dto, userId);
   }
+
   @Put(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() updateProductDto: UpdateProductDto,
+    @Body() dto: UpdateProductDto,
   ): Promise<ProductResponseDto> {
-    return this.productsService.update(id, updateProductDto);
+    return this.productsService.update(id, dto);
   }
+
   @Delete(':id')
+  @Roles('admin')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.productsService.remove(id);
